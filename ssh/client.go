@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -228,7 +229,7 @@ func (c Client) forwardConnect(conn net.Conn, remote int) {
 
 func (c Client) forwardPump(w io.Writer, r io.Reader) {
 	_, err := io.Copy(w, r)
-	if err != nil {
+	if err != nil && !errors.Is(err, net.ErrClosed) {
 		log.Println("pump:", err)
 	}
 }
