@@ -204,6 +204,8 @@ func (c Client) Forward(local, remote int) error {
 }
 
 func (c Client) forwardConnect(conn net.Conn, remote int) {
+	defer conn.Close()
+
 	sess, err := c.Client.Dial("tcp", fmt.Sprintf("localhost:%d", remote))
 	if err != nil {
 		log.Println("dial:", err)
@@ -211,8 +213,17 @@ func (c Client) forwardConnect(conn net.Conn, remote int) {
 	}
 	defer sess.Close()
 
-	go c.forwardPump(conn, sess)
-	c.forwardPump(sess, conn)
+	// Wait for either direction to finish, then close both ends.
+	done := make(chan struct{}, 2)
+	go func() {
+		c.forwardPump(conn, sess)
+		done <- struct{}{}
+	}()
+	go func() {
+		c.forwardPump(sess, conn)
+		done <- struct{}{}
+	}()
+	<-done
 }
 
 func (c Client) forwardPump(w io.Writer, r io.Reader) {
