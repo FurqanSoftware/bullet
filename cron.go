@@ -32,6 +32,7 @@ var CronStatusCmd = &cobra.Command{
 	Short: "Show cron job status",
 	Long: `Print the status of all cron jobs on the selected nodes, including
 whether each timer is active and when it will next trigger.`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return core.CronStatus(currentScope, currentConfiguration, args)
 	},

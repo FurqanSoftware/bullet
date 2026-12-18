@@ -14,6 +14,7 @@ var SetupCmd = &cobra.Command{
 	Short: "Prepare servers for deployment",
 	Long: `Install Docker and create the application directory structure on the
 selected servers. Optionally push an initial environment file with --environ.`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return core.Setup(currentScope, currentConfiguration, flagSetupEnviron)
 	},
