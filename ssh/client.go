@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"sync"
 	"syscall"
 	"time"
 
@@ -163,7 +164,10 @@ func (c Client) RunStdio(cmd string) error {
 // command exits, even if stdin has not reached EOF.
 //
 // If ctx is done first, RunIO sends SIGINT to the command, waits briefly for
-// it to exit while still copying its output, and returns ErrInterrupted.
+// it to exit while still copying its output, and returns ErrInterrupted. If
+// the command is still running then, RunIO closes the session and returns
+// without waiting for the server to end it; nothing is written to stdout or
+// stderr after RunIO returns.
 func (c Client) RunIO(ctx context.Context, cmd string, stdin io.Reader, stdout, stderr io.Writer) error {
 	sess, err := c.Client.NewSession()
 	if err != nil {
@@ -171,9 +175,11 @@ func (c Client) RunIO(ctx context.Context, cmd string, stdin io.Reader, stdout, 
 	}
 	defer sess.Close()
 
+	gStdout := &gateWriter{w: stdout}
+	gStderr := &gateWriter{w: stderr}
 	sess.Stdin = stdin
-	sess.Stdout = stdout
-	sess.Stderr = stderr
+	sess.Stdout = gStdout
+	sess.Stderr = gStderr
 	err = sess.Start(cmd)
 	if err != nil {
 		return err
@@ -193,10 +199,39 @@ func (c Client) RunIO(ctx context.Context, cmd string, stdin io.Reader, stdout, 
 	select {
 	case <-done:
 	case <-time.After(interruptGrace):
+		// OpenSSH keeps a session without a pseudo-terminal open until its
+		// command exits, so waiting for the session here could block until
+		// the command ends on its own.
+		gStdout.close()
+		gStderr.close()
 		sess.Close()
-		<-done
 	}
 	return ErrInterrupted
+}
+
+// gateWriter passes writes through to w until it is closed, and discards
+// them after that.
+type gateWriter struct {
+	mu     sync.Mutex
+	w      io.Writer
+	closed bool
+}
+
+func (g *gateWriter) Write(p []byte) (int, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.closed {
+		return len(p), nil
+	}
+	return g.w.Write(p)
+}
+
+// close stops further writes from reaching w. It waits for a write in
+// progress to finish.
+func (g *gateWriter) close() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.closed = true
 }
 
 // Output executes a command and returns its stdout output.

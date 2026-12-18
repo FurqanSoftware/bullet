@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func TestRunIO(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			g := NewWithT(t)
 
-			client := testClient(t)
+			client := testClient(t, false)
 			stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
 			done := make(chan error, 1)
 			go func() {
@@ -84,10 +85,11 @@ func TestRunIOInterrupt(t *testing.T) {
 	t.Cleanup(func() { interruptGrace = 5 * time.Second })
 
 	for _, c := range []struct {
-		name       string
-		cmd        string
-		wantStdout string
-		maxWait    time.Duration
+		name        string
+		cmd         string
+		holdSession bool
+		wantStdout  string
+		maxWait     time.Duration
 	}{
 		{
 			name:       "command handles the interrupt",
@@ -101,11 +103,18 @@ func TestRunIOInterrupt(t *testing.T) {
 			wantStdout: "started\n",
 			maxWait:    3 * time.Second,
 		},
+		{
+			name:        "command ignores the interrupt, server holds the session open",
+			cmd:         "trap '' INT; echo started; sleep 10 >/dev/null 2>&1 & wait; wait",
+			holdSession: true,
+			wantStdout:  "started\n",
+			maxWait:     3 * time.Second,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g := NewWithT(t)
 
-			client := testClient(t)
+			client := testClient(t, c.holdSession)
 			ctx, cancel := context.WithCancel(context.Background())
 			stdout := syncBuffer{}
 			done := make(chan error, 1)
@@ -154,7 +163,12 @@ func (blockingReader) Read([]byte) (int, error) {
 // testClient returns a Client connected to an in-process SSH server that runs
 // exec requests with sh on the local machine and delivers INT and TERM
 // signal requests to it.
-func testClient(t *testing.T) *Client {
+//
+// If holdAfterSignal is true, the server stops reading from the connection
+// once it has delivered a signal, so it never answers the client closing the
+// session. This is how OpenSSH treats a session without a pseudo-terminal
+// whose command is still running.
+func testClient(t *testing.T, holdAfterSignal bool) *Client {
 	t.Helper()
 
 	_, key, err := ed25519.GenerateKey(rand.Reader)
@@ -173,12 +187,19 @@ func testClient(t *testing.T) *Client {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
+	hc := &holdConn{unblock: make(chan struct{})}
+	t.Cleanup(func() { close(hc.unblock) })
 	go func() {
 		nc, err := l.Accept()
 		if err != nil {
 			return
 		}
-		serveSSH(nc, config)
+		hc.Conn = nc
+		onSignal := func() {}
+		if holdAfterSignal {
+			onSignal = func() { hc.held.Store(true) }
+		}
+		serveSSH(hc, config, onSignal)
 	}()
 
 	sc, err := ssh.Dial("tcp", l.Addr().String(), &ssh.ClientConfig{
@@ -192,7 +213,26 @@ func testClient(t *testing.T) *Client {
 	return &Client{Client: sc}
 }
 
-func serveSSH(nc net.Conn, config *ssh.ServerConfig) {
+// holdConn is a net.Conn that, once held is set, discards what it reads and
+// blocks until unblock is closed.
+type holdConn struct {
+	net.Conn
+	held    atomic.Bool
+	unblock chan struct{}
+}
+
+func (c *holdConn) Read(p []byte) (int, error) {
+	if !c.held.Load() {
+		n, err := c.Conn.Read(p)
+		if !c.held.Load() {
+			return n, err
+		}
+	}
+	<-c.unblock
+	return 0, io.EOF
+}
+
+func serveSSH(nc net.Conn, config *ssh.ServerConfig, onSignal func()) {
 	_, chans, reqs, err := ssh.NewServerConn(nc, config)
 	if err != nil {
 		return
@@ -203,11 +243,11 @@ func serveSSH(nc net.Conn, config *ssh.ServerConfig) {
 		if err != nil {
 			return
 		}
-		go serveSession(ch, reqs)
+		go serveSession(ch, reqs, onSignal)
 	}
 }
 
-func serveSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
+func serveSession(ch ssh.Channel, reqs <-chan *ssh.Request, onSignal func()) {
 	defer ch.Close()
 
 	var req *ssh.Request
@@ -242,6 +282,7 @@ func serveSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
 				case "TERM":
 					cmd.Process.Signal(syscall.SIGTERM)
 				}
+				onSignal()
 			}
 			if req.WantReply {
 				req.Reply(false, nil)
