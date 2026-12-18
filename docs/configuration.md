@@ -64,6 +64,7 @@ bullet deploy app.tar.gz
 | `--hosts <hosts>`  | `-H`  | Target hosts.                            |
 | `--port <port>`    | `-p`  | SSH port (default: 22).                  |
 | `--identity <path>`| `-i`  | Path to SSH private key.                 |
+| `--select[=<nodes>]` | `-s` | Select nodes by name, number or range, or prompt if no value is given. See [Node Selection](#node-selection). |
 
 ## Hosts
 
@@ -182,33 +183,44 @@ application:
 
 ## Node Selection
 
-When multiple nodes are targeted, Bullet prompts for selection before running a command.
-
-For commands that operate on a single node (`run`, `log`, `forward`, `host:shell`, `host:df`, `host:top`):
+Commands that operate on a single node (`run`, `log`, `forward`, `cron:log`, `host:shell`, `host:df`, `host:top`, `host:htop`) prompt for a node when more than one is targeted:
 
 ```
-1. web-1
-2. web-2
-3. worker-1
+1. web-1 (192.168.0.3:22)
+2. web-2 (192.168.0.4:22)
+3. worker-1 (192.168.0.5:22)
 ? [1]
 ```
 
 Enter a number to select a node. Press Enter to accept the default.
 
-For commands that operate on multiple nodes (`deploy`, `setup`, `restart`, `scale`, `cron:*`, `environ:push`, `prune`, `status`):
+Commands that operate on multiple nodes (`deploy`, `setup`, `restart`, `scale`, `cron:enable`, `cron:disable`, `cron:status`, `environ:push`, `prune`, `status`, `sentinel:install`) run on every targeted node. Pass `--select` (or `-s`) to prompt for a subset first:
 
 ```
-1. web-1
-2. web-2
-3. worker-1
+1. web-1 (192.168.0.3:22)
+2. web-2 (192.168.0.4:22)
+3. worker-1 (192.168.0.5:22)
 ? [1-3]
 ```
 
-Supported selection formats:
+Prompts are shown on the terminal, not on stdin and stdout, so they work when input and output are redirected. Without a terminal (e.g. in CI), prompting fails; select nodes with a value instead.
 
-| Input   | Selects            |
-|---------|--------------------|
-| `2`     | Node 2             |
-| `1-3`   | Nodes 1 through 3  |
-| `1,3`   | Nodes 1 and 3      |
-| `1-2,4` | Nodes 1, 2, and 4  |
+### Selecting Without a Prompt
+
+Give `--select` a value to select nodes up front. The `=` is required:
+
+```sh
+bullet -c production --select=web-2 run shell
+bullet -c production --select=web-1,worker-1 restart
+bullet -c production -s=1-2 deploy app.tar.gz
+```
+
+The value, like the answer to the multi-node prompt, is a comma-separated list of:
+
+| Item      | Selects                                     |
+|-----------|---------------------------------------------|
+| `web-1`   | Nodes named `web-1` (or with that host, if they have no name) |
+| `2`       | Node 2                                      |
+| `1-3`     | Nodes 1 through 3                           |
+
+For example, `1-2,worker-1` selects nodes 1 and 2 and the node named `worker-1`. Names are matched before numbers, and an item that matches no node is an error.

@@ -72,45 +72,82 @@ func (r *Selector) Nodes(s scope.Scope) (scope.Scope, error) {
 		return s, err
 	}
 	defer done()
-	selected := []scope.Node{}
 	selector := fmt.Sprintf("1-%d", len(s.Nodes))
 	for i, n := range s.Nodes {
 		fmt.Fprintf(out, "%d. %s\n", i+1, n.Label())
 	}
 	fmt.Fprintf(out, "? [%s] ", selector)
 	fmt.Fscanf(in, "%s", &selector)
-	ranges := strings.Split(selector, ",")
-	for _, r := range ranges {
-		if !strings.Contains(r, "-") {
-			i, err := strconv.Atoi(r)
-			if err != nil {
-				return s, err
-			}
-			if i < 1 || i > len(s.Nodes) {
-				return s, fmt.Errorf("invalid node number %d, must be between 1 and %d", i, len(s.Nodes))
-			}
-			selected = append(selected, s.Nodes[i-1])
-		} else {
-			parts := strings.SplitN(r, "-", 2)
-			l, err := strconv.Atoi(parts[0])
-			if err != nil {
-				return s, err
-			}
-			r, err := strconv.Atoi(parts[1])
-			if err != nil {
-				return s, err
-			}
-			if l < 1 || r > len(s.Nodes) {
-				return s, fmt.Errorf("invalid node range %d-%d, must be between 1 and %d", l, r, len(s.Nodes))
-			}
-			if l > r {
-				continue
-			}
-			for i := l; i <= r; i++ {
-				selected = append(selected, s.Nodes[i-1])
-			}
+	s.Nodes, err = SelectNodes(s.Nodes, selector)
+	return s, err
+}
+
+// SelectNodes returns the nodes matched by items, a comma-separated list of
+// node names, 1-based indices and N-M index ranges. Each item is matched
+// against node names first. Nodes are returned in the order the items name
+// them, without duplicates. It returns an error if an item matches no node.
+func SelectNodes(nodes []scope.Node, items string) ([]scope.Node, error) {
+	selected := []scope.Node{}
+	seen := map[int]bool{}
+	add := func(i int) {
+		if !seen[i] {
+			seen[i] = true
+			selected = append(selected, nodes[i])
 		}
 	}
-	s.Nodes = selected
-	return s, nil
+	for _, item := range strings.Split(items, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			return nil, fmt.Errorf("empty node selector in %q", items)
+		}
+
+		named := false
+		for i, n := range nodes {
+			if nodeName(n) == item {
+				add(i)
+				named = true
+			}
+		}
+		if named {
+			continue
+		}
+
+		l, r, err := parseNodeRange(item)
+		if err != nil {
+			return nil, err
+		}
+		if l < 1 || r > len(nodes) {
+			return nil, fmt.Errorf("invalid node %q, must be a node name or a number between 1 and %d", item, len(nodes))
+		}
+		for i := l; i <= r; i++ {
+			add(i - 1)
+		}
+	}
+	return selected, nil
+}
+
+// nodeName returns the name a node is selected by: its name, or its host if
+// it has no name.
+func nodeName(n scope.Node) string {
+	if n.Name != "" {
+		return n.Name
+	}
+	return n.Host
+}
+
+// parseNodeRange parses an index "N" or an index range "N-M" into its bounds.
+func parseNodeRange(item string) (int, int, error) {
+	ls, rs, isRange := strings.Cut(item, "-")
+	if !isRange {
+		rs = ls
+	}
+	l, errl := strconv.Atoi(ls)
+	r, errr := strconv.Atoi(rs)
+	if errl != nil || errr != nil {
+		return 0, 0, fmt.Errorf("unknown node %q", item)
+	}
+	if l > r {
+		return 0, 0, fmt.Errorf("invalid node range %q", item)
+	}
+	return l, r, nil
 }

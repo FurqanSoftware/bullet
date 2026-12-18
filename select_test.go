@@ -124,6 +124,96 @@ func TestSelectorNodes(t *testing.T) {
 	}
 }
 
+func TestSelectNodes(t *testing.T) {
+	nodes := []scope.Node{
+		{Name: "web-1", Host: "192.168.0.3"},
+		{Name: "web-2", Host: "192.168.0.4"},
+		{Host: "192.168.0.5"},
+		{Name: "2", Host: "192.168.0.6"},
+		{Name: "web-1", Host: "192.168.0.7"},
+	}
+
+	for _, c := range []struct {
+		name    string
+		items   string
+		want    []scope.Node
+		wantErr string
+	}{
+		{
+			name:  "name",
+			items: "web-2",
+			want:  []scope.Node{nodes[1]},
+		},
+		{
+			name:  "host when name is empty",
+			items: "192.168.0.5",
+			want:  []scope.Node{nodes[2]},
+		},
+		{
+			name:  "duplicate name selects all",
+			items: "web-1",
+			want:  []scope.Node{nodes[0], nodes[4]},
+		},
+		{
+			name:  "name before index",
+			items: "2",
+			want:  []scope.Node{nodes[3]},
+		},
+		{
+			name:  "index",
+			items: "3",
+			want:  []scope.Node{nodes[2]},
+		},
+		{
+			name:  "range",
+			items: "3-4",
+			want:  []scope.Node{nodes[2], nodes[3]},
+		},
+		{
+			name:  "mixed, in given order",
+			items: "web-2, 1",
+			want:  []scope.Node{nodes[1], nodes[0]},
+		},
+		{
+			name:  "without duplicates",
+			items: "1-2,web-1",
+			want:  []scope.Node{nodes[0], nodes[1], nodes[4]},
+		},
+		{
+			name:    "unknown name",
+			items:   "web-9",
+			wantErr: `unknown node "web-9"`,
+		},
+		{
+			name:    "index out of bounds",
+			items:   "6",
+			wantErr: `invalid node "6", must be a node name or a number between 1 and 5`,
+		},
+		{
+			name:    "reversed range",
+			items:   "4-3",
+			wantErr: `invalid node range "4-3"`,
+		},
+		{
+			name:    "empty item",
+			items:   "1,,3",
+			wantErr: `empty node selector in "1,,3"`,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := NewWithT(t)
+
+			got, err := SelectNodes(nodes, c.items)
+			if c.wantErr != "" {
+				g.Expect(err).To(MatchError(c.wantErr))
+				return
+			}
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(got).To(Equal(c.want))
+		})
+	}
+}
+
 var (
 	nodesAlpha = []scope.Node{
 		{

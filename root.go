@@ -10,9 +10,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// selectPrompt is the value --select takes when given without one, meaning
+// the user is prompted to select nodes.
+const selectPrompt = "?"
+
 var (
 	flagConfig string
-	flagSelect bool
+	flagSelect string
 
 	currentScope         scope.Scope
 	currentConfiguration cfg.Configuration
@@ -57,8 +61,12 @@ var RootCmd = &cobra.Command{
 		currentScope = s
 		currentConfiguration = g
 
-		if flagSelect {
-			currentScope, err = NewSelector().Nodes(currentScope)
+		if cmd.Flags().Changed("select") {
+			if flagSelect == selectPrompt {
+				currentScope, err = NewSelector().Nodes(currentScope)
+			} else {
+				currentScope.Nodes, err = SelectNodes(currentScope.Nodes, flagSelect)
+			}
 			if err != nil {
 				return err
 			}
@@ -72,7 +80,8 @@ var RootCmd = &cobra.Command{
 
 func init() {
 	RootCmd.PersistentFlags().StringVarP(&flagConfig, "config", "c", "", "Name of the configuration to apply")
-	RootCmd.PersistentFlags().BoolVarP(&flagSelect, "select", "s", false, "Prompt to select a subset of nodes before running")
+	RootCmd.PersistentFlags().StringVarP(&flagSelect, "select", "s", "", "Select nodes by name, index or range (e.g. --select=web-1,3-4), or prompt to select them if no value is given")
+	RootCmd.PersistentFlags().Lookup("select").NoOptDefVal = selectPrompt
 	RootCmd.RegisterFlagCompletionFunc("config", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		matches, _ := filepath.Glob("Bulletcfg.*")
 		names := make([]string, 0, len(matches))
