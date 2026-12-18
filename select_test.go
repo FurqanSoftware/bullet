@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"strings"
 	"sync"
 	"testing"
 
@@ -210,6 +211,64 @@ func TestSelectNodes(t *testing.T) {
 			}
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(got).To(Equal(c.want))
+		})
+	}
+}
+
+func TestSelectScope(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		value   string
+		single  bool
+		answer  string
+		want    []scope.Node
+		wantErr string
+	}{
+		{
+			name:  "value, multi-node",
+			value: "1,3",
+			want:  []scope.Node{nodesAlpha[0], nodesAlpha[2]},
+		},
+		{
+			name:   "value matching one node, single-node",
+			value:  "2",
+			single: true,
+			want:   []scope.Node{nodesAlpha[1]},
+		},
+		{
+			name:    "value matching several nodes, single-node",
+			value:   "1-2",
+			single:  true,
+			wantErr: "needs exactly one node, --select=1-2 matched 2",
+		},
+		{
+			name:   "prompt, multi-node",
+			value:  selectPrompt,
+			answer: "2-3\n",
+			want:   []scope.Node{nodesAlpha[1], nodesAlpha[2]},
+		},
+		{
+			name:   "prompt, single-node, leaves the prompt to the command",
+			value:  selectPrompt,
+			single: true,
+			answer: "2-3\n",
+			want:   nodesAlpha,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := NewWithT(t)
+
+			r := &Selector{
+				in:  strings.NewReader(c.answer),
+				out: io.Discard,
+			}
+			s, err := selectScope(r, scope.Scope{Nodes: nodesAlpha}, c.value, c.single)
+			if c.wantErr != "" {
+				g.Expect(err).To(MatchError(c.wantErr))
+				return
+			}
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(s.Nodes).To(Equal(c.want))
 		})
 	}
 }

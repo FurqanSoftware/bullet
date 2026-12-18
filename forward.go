@@ -12,6 +12,7 @@ var ForwardCmd = &cobra.Command{
 selected server. If only one port is given, the same port is used
 locally and remotely (e.g. "8080"). Use "local:remote" to map
 different ports (e.g. "3000:8080").`,
+	Annotations: singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, err := NewSelector().Node(currentScope)
 		if err != nil {

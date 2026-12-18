@@ -27,6 +27,7 @@ Specify an instance number after a colon to tail a specific
 container (e.g. "web:2"). Defaults to instance 1.`,
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: completeProgramKeysColon,
+	Annotations:       singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		key, no, err := parseProgramInstance(args[0])
 		if err != nil {

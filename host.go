@@ -7,10 +7,11 @@ import (
 )
 
 var HostShellCmd = &cobra.Command{
-	Use:   "host:shell",
-	Short: "Open an interactive shell on a server",
-	Long:  `Start an interactive bash session over SSH on the selected node.`,
-	Args:  cobra.NoArgs,
+	Use:         "host:shell",
+	Short:       "Open an interactive shell on a server",
+	Long:        `Start an interactive bash session over SSH on the selected node.`,
+	Args:        cobra.NoArgs,
+	Annotations: singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, err := NewSelector().Node(currentScope)
 		if err != nil {
@@ -30,7 +31,8 @@ var HostDfCmd = &cobra.Command{
 	Short: "Show disk usage on a server",
 	Long: `Run df on the selected node to show disk space usage. Use --watch
 for continuous updates or --arguments to pass additional flags to df.`,
-	Args: cobra.NoArgs,
+	Args:        cobra.NoArgs,
+	Annotations: singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, err := NewSelector().Node(currentScope)
 		if err != nil {
@@ -44,10 +46,11 @@ for continuous updates or --arguments to pass additional flags to df.`,
 }
 
 var HostTopCmd = &cobra.Command{
-	Use:   "host:top",
-	Short: "Show running processes on a server",
-	Long:  `Run top interactively on the selected node.`,
-	Args:  cobra.NoArgs,
+	Use:         "host:top",
+	Short:       "Show running processes on a server",
+	Long:        `Run top interactively on the selected node.`,
+	Args:        cobra.NoArgs,
+	Annotations: singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, err := NewSelector().Node(currentScope)
 		if err != nil {
@@ -62,7 +65,8 @@ var HostHtopCmd = &cobra.Command{
 	Short: "Show running processes on a server with htop",
 	Long: `Run htop interactively on the selected node. Requires htop to be
 installed on the host (apt install htop).`,
-	Args: cobra.NoArgs,
+	Args:        cobra.NoArgs,
+	Annotations: singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, err := NewSelector().Node(currentScope)
 		if err != nil {

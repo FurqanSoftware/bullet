@@ -48,6 +48,7 @@ Without arguments, shows logs of all cron jobs interleaved. When more than
 one job is shown, or with --timestamps, each line is prefixed with its
 timestamp and unit name.`,
 	ValidArgsFunction: completeCronJobKeys,
+	Annotations:       singleNodeAnnotations,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		options, err := logOptions()
 		if err != nil {

@@ -224,3 +224,5 @@ The value, like the answer to the multi-node prompt, is a comma-separated list o
 | `1-3`     | Nodes 1 through 3                           |
 
 For example, `1-2,worker-1` selects nodes 1 and 2 and the node named `worker-1`. Names are matched before numbers, and an item that matches no node is an error.
+
+Single-node commands need the value to match exactly one node; otherwise they fail instead of prompting. A bare `--select` on a single-node command shows only the single-node prompt.

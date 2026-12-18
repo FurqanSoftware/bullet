@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -62,13 +63,9 @@ var RootCmd = &cobra.Command{
 		currentConfiguration = g
 
 		if cmd.Flags().Changed("select") {
-			if flagSelect == selectPrompt {
-				currentScope, err = NewSelector().Nodes(currentScope)
-			} else {
-				currentScope.Nodes, err = SelectNodes(currentScope.Nodes, flagSelect)
-			}
+			currentScope, err = selectScope(NewSelector(), currentScope, flagSelect, cmd.Annotations[annotationNodes] == "single")
 			if err != nil {
-				return err
+				return fmt.Errorf("%s: %w", cmd.Name(), err)
 			}
 		}
 		return nil

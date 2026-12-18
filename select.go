@@ -9,6 +9,35 @@ import (
 	"github.com/FurqanSoftware/bullet/scope"
 )
 
+// annotationNodes is the command annotation that says how many nodes a
+// command operates on. Commands without it operate on every selected node.
+const annotationNodes = "bullet.nodes"
+
+// singleNodeAnnotations marks a command as operating on exactly one node.
+var singleNodeAnnotations = map[string]string{annotationNodes: "single"}
+
+// selectScope narrows the scope's nodes by the value of --select. A value of
+// selectPrompt prompts with r, except for single-node commands, which prompt
+// for one node themselves. Any other value is resolved with SelectNodes, and
+// must match exactly one node if single is true.
+func selectScope(r *Selector, s scope.Scope, value string, single bool) (scope.Scope, error) {
+	if value == selectPrompt {
+		if single {
+			return s, nil
+		}
+		return r.Nodes(s)
+	}
+	nodes, err := SelectNodes(s.Nodes, value)
+	if err != nil {
+		return s, err
+	}
+	if single && len(nodes) != 1 {
+		return s, fmt.Errorf("needs exactly one node, --select=%s matched %d", value, len(nodes))
+	}
+	s.Nodes = nodes
+	return s, nil
+}
+
 // Selector prompts the user to select one or more nodes from a scope.
 type Selector struct {
 	in  io.Reader
