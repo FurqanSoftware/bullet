@@ -99,7 +99,7 @@ type ScaleContainerOptions struct {
 // ScaleContainer adjusts the number of container instances for a program, returning
 // the number of containers created (up) and removed (down).
 func ScaleContainer(c *ssh.Client, app spec.Application, prog spec.Program, n int, options ScaleContainerOptions) (up, down int, err error) {
-	conts, err := ListContainers(c, app, prog, ListContainersOptions{DockerPath: options.DockerPath})
+	conts, err := ListContainers(c, app, prog, ListContainersOptions(options))
 	if err != nil {
 		return
 	}
