@@ -102,6 +102,14 @@ bullet -H 192.168.0.3 run web
 
 The argument is a program key from the Bulletspec. The container is removed after it exits. This is useful for running management commands, debugging, or one-off tasks.
 
+By default the container runs the program's `command`. To run something else in the same image, with the same environment file, volumes and user, put the command after `--`:
+
+```sh
+bullet -H 192.168.0.3 run shell -- ./ctl migrate --dry-run
+```
+
+The command is run directly, not through a shell inside the container. Each argument is passed as is, so use `sh -c '...'` for pipes, redirection or variable expansion inside the container.
+
 ## hook:run
 
 Run one or more post-deploy hooks without deploying.
