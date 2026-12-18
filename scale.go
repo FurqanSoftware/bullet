@@ -15,7 +15,7 @@ specified counts. When called without arguments, evaluates the
 scaling rules defined in the Bulletspec.`,
 	ValidArgsFunction: completeProgramKeysEquals,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		comp, err := core.NewComposition(args)
+		comp, err := core.NewComposition(currentScope.Spec.Application, args)
 		if err != nil {
 			return err
 		}

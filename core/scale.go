@@ -23,18 +23,26 @@ type Composition struct {
 	Sizes map[string]int
 }
 
-// NewComposition parses "key=count" arguments into a Composition.
-func NewComposition(args []string) (*Composition, error) {
+// NewComposition parses "key=count" arguments into a Composition. It returns
+// an error if an argument is malformed, names a program not in app, or has a
+// negative count.
+func NewComposition(app spec.Application, args []string) (*Composition, error) {
 	comp := Composition{
 		Sizes: map[string]int{},
 	}
 	for _, a := range args {
-		parts := strings.SplitN(a, "=", 2)
-		n, err := strconv.Atoi(parts[1])
-		if err != nil {
-			return nil, err
+		key, count, ok := strings.Cut(a, "=")
+		if !ok {
+			return nil, fmt.Errorf("bad argument %q: must be program=count", a)
 		}
-		comp.Sizes[parts[0]] = n
+		if _, ok := app.Programs[key]; !ok {
+			return nil, fmt.Errorf("unknown program key %q", key)
+		}
+		n, err := strconv.Atoi(count)
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("bad argument %q: count must be a non-negative integer", a)
+		}
+		comp.Sizes[key] = n
 	}
 	return &comp, nil
 }
