@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/FurqanSoftware/bullet/cfg"
 	"github.com/FurqanSoftware/bullet/distro"
@@ -9,6 +10,7 @@ import (
 	"github.com/FurqanSoftware/bullet/scope"
 	"github.com/FurqanSoftware/bullet/ssh"
 	"github.com/FurqanSoftware/pog"
+	"github.com/mattn/go-isatty"
 )
 
 // Run executes a program as a one-off interactive container. If command is
@@ -35,5 +37,7 @@ func Run(s scope.Scope, g cfg.Configuration, key string, command []string) error
 		prog.Command = ssh.QuoteArgs(command)
 	}
 
-	return d.Run(s.Spec.Application, prog)
+	return d.Run(s.Spec.Application, prog, distro.RunOptions{
+		TTY: isatty.IsTerminal(os.Stdin.Fd()) && isatty.IsTerminal(os.Stdout.Fd()),
+	})
 }

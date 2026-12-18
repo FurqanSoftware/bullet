@@ -43,7 +43,7 @@ type Distro interface {
 	HostArch() (string, error)
 	InstallSentinel(binary []byte) error
 
-	Run(app spec.Application, prog spec.Program) error
+	Run(app spec.Application, prog spec.Program, options RunOptions) error
 	RunHook(app spec.Application, prog spec.Program, hook spec.Hook) error
 
 	Forward(app spec.Application, port string) error
@@ -63,6 +63,13 @@ type Status struct {
 	No      int
 	Up      bool
 	Healthy bool
+}
+
+// RunOptions configures the Run command.
+type RunOptions struct {
+	// TTY allocates a pseudo-terminal for the container. Without one, the
+	// container's stdin, stdout and stderr are streamed separately.
+	TTY bool
 }
 
 // LogOptions configures the Log and CronLog commands.

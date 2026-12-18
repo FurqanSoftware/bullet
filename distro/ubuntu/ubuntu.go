@@ -350,9 +350,10 @@ func (u *Ubuntu) CronLog(app spec.Application, jobs []spec.Job, options distro.L
 	return u.Client.Run(strings.Join(cmd, " "), true)
 }
 
-func (u *Ubuntu) Run(app spec.Application, prog spec.Program) error {
+func (u *Ubuntu) Run(app spec.Application, prog spec.Program, options distro.RunOptions) error {
 	return docker.RunContainer(u.Client, app, prog, docker.RunContainerOptions{
 		DockerPath: dockerPath,
+		TTY:        options.TTY,
 	})
 }
 

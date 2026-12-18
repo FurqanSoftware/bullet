@@ -110,6 +110,14 @@ bullet -H 192.168.0.3 run shell -- ./ctl migrate --dry-run
 
 The command is run directly, not through a shell inside the container. Each argument is passed as is, so use `sh -c '...'` for pipes, redirection or variable expansion inside the container.
 
+When stdin and stdout are both terminals, the container gets a pseudo-terminal, for interactive use. Otherwise it runs without one: stdin, stdout and stderr are streamed separately and unchanged, so input and output can be redirected:
+
+```sh
+bullet -c production --select=worker-1 run shell -- ./ctl action --dry-run < tags.jsonl > report.jsonl
+```
+
+The command's stdin is closed when the input ends. Bullet's own messages go to stderr, and the node prompt, if any, is shown on the terminal, so neither ends up in the output.
+
 ## hook:run
 
 Run one or more post-deploy hooks without deploying.

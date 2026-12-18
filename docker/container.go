@@ -98,7 +98,7 @@ type ScaleContainerOptions struct {
 // ScaleContainer adjusts the number of container instances for a program, returning
 // the number of containers created (up) and removed (down).
 func ScaleContainer(c *ssh.Client, app spec.Application, prog spec.Program, n int, options ScaleContainerOptions) (up, down int, err error) {
-	conts, err := ListContainers(c, app, prog, ListContainersOptions(options))
+	conts, err := ListContainers(c, app, prog, ListContainersOptions{DockerPath: options.DockerPath})
 	if err != nil {
 		return
 	}
@@ -150,14 +150,17 @@ func LogContainer(c *ssh.Client, app spec.Application, prog spec.Program, no int
 // RunContainerOptions configures RunContainer.
 type RunContainerOptions struct {
 	DockerPath string
+	// TTY allocates a pseudo-terminal for the container.
+	TTY bool
 }
 
-// RunContainer creates an interactive one-off container and removes it after exit.
+// RunContainer creates a one-off container attached to the local terminal or
+// stdio and removes it after exit.
 func RunContainer(c *ssh.Client, app spec.Application, prog spec.Program, options RunContainerOptions) error {
 	name := fmt.Sprintf("%s_%s_0", app.Identifier, prog.Key)
 	image := fmt.Sprintf("%s_%s", app.Identifier, prog.Key)
 
-	conts, err := ListContainers(c, app, prog, ListContainersOptions(options))
+	conts, err := ListContainers(c, app, prog, ListContainersOptions{DockerPath: options.DockerPath})
 	if err != nil {
 		return err
 	}
@@ -168,12 +171,12 @@ func RunContainer(c *ssh.Client, app spec.Application, prog spec.Program, option
 		}
 	}
 
-	err = createAttachContainer(c, app, prog, options.DockerPath, image, name)
+	err = createAttachContainer(c, app, prog, options.DockerPath, image, name, options.TTY)
 	if err != nil {
 		return err
 	}
 
-	conts, err = ListContainers(c, app, prog, ListContainersOptions(options))
+	conts, err = ListContainers(c, app, prog, ListContainersOptions{DockerPath: options.DockerPath})
 	if err != nil {
 		return err
 	}
@@ -345,8 +348,11 @@ func createContainer(c *ssh.Client, app spec.Application, prog spec.Program, doc
 	return c.Run(strings.Join(cmd, " "), false)
 }
 
-func createAttachContainer(c *ssh.Client, app spec.Application, prog spec.Program, dockerPath, image, name string) error {
-	cmd := []string{dockerPath, "run", "-ti"}
+func createAttachContainer(c *ssh.Client, app spec.Application, prog spec.Program, dockerPath, image, name string, tty bool) error {
+	cmd := []string{dockerPath, "run", "-i"}
+	if tty {
+		cmd = append(cmd, "-t")
+	}
 	cmd = append(cmd, oneOffArgs(app, prog, name)...)
 	cmd = append(
 		cmd,
@@ -355,7 +361,10 @@ func createAttachContainer(c *ssh.Client, app spec.Application, prog spec.Progra
 		prog.Command,
 	)
 
-	return c.RunPTY(strings.Join(cmd, " "), false)
+	if tty {
+		return c.RunPTY(strings.Join(cmd, " "), false)
+	}
+	return c.RunStdio(strings.Join(cmd, " "))
 }
 
 // oneOffArgs returns the docker run arguments shared by one-off containers

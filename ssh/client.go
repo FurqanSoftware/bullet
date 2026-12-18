@@ -132,6 +132,29 @@ func (c Client) RunPTY(cmd string, echo bool) error {
 	return sess.Run(cmd)
 }
 
+// RunStdio executes a command without a pseudo-terminal, connecting its
+// stdin, stdout and stderr to those of the local process.
+func (c Client) RunStdio(cmd string) error {
+	return c.RunIO(cmd, os.Stdin, os.Stdout, os.Stderr)
+}
+
+// RunIO executes a command without a pseudo-terminal, copying stdin to the
+// command's stdin and its stdout and stderr to the given writers. The
+// command's stdin is closed when stdin reaches EOF. RunIO returns when the
+// command exits, even if stdin has not reached EOF.
+func (c Client) RunIO(cmd string, stdin io.Reader, stdout, stderr io.Writer) error {
+	sess, err := c.Client.NewSession()
+	if err != nil {
+		return err
+	}
+	defer sess.Close()
+
+	sess.Stdin = stdin
+	sess.Stdout = stdout
+	sess.Stderr = stderr
+	return sess.Run(cmd)
+}
+
 // Output executes a command and returns its stdout output.
 func (c Client) Output(cmd string) ([]byte, error) {
 	sess, err := c.Client.NewSession()
