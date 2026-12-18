@@ -225,4 +225,6 @@ The value, like the answer to the multi-node prompt, is a comma-separated list o
 
 For example, `1-2,worker-1` selects nodes 1 and 2 and the node named `worker-1`. Names are matched before numbers, and an item that matches no node is an error.
 
+With shell completion installed (`bullet completion --help`), pressing Tab after `--select=` or a comma completes node names.
+
 Single-node commands need the value to match exactly one node; otherwise they fail instead of prompting. A bare `--select` on a single-node command shows only the single-node prompt.

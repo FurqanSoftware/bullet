@@ -38,11 +38,7 @@ var RootCmd = &cobra.Command{
 
 		printBanner()
 
-		g, err := cfg.NewLoader().
-			ParseFileIfExists("Bulletcfg." + flagConfig).
-			ApplyEnvironment().
-			ApplyFlags(cmd.Flags()).
-			Configuration()
+		g, err := loadConfiguration(cmd)
 		if err != nil {
 			return err
 		}
@@ -75,6 +71,16 @@ var RootCmd = &cobra.Command{
 	},
 }
 
+// loadConfiguration builds the configuration from the Bulletcfg file named by
+// --config, BULLET_* environment variables and cmd's flags.
+func loadConfiguration(cmd *cobra.Command) (cfg.Configuration, error) {
+	return cfg.NewLoader().
+		ParseFileIfExists("Bulletcfg." + flagConfig).
+		ApplyEnvironment().
+		ApplyFlags(cmd.Flags()).
+		Configuration()
+}
+
 func init() {
 	RootCmd.PersistentFlags().StringVarP(&flagConfig, "config", "c", "", "Name of the configuration to apply")
 	RootCmd.PersistentFlags().StringVarP(&flagSelect, "select", "s", "", "Select nodes by name, index or range (e.g. --select=web-1,3-4), or prompt to select them if no value is given")
@@ -87,5 +93,6 @@ func init() {
 		}
 		return names, cobra.ShellCompDirectiveNoFileComp
 	})
+	RootCmd.RegisterFlagCompletionFunc("select", completeSelect)
 	cfg.AddFlags(RootCmd.PersistentFlags())
 }
