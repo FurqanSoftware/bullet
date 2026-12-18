@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 
@@ -12,16 +11,32 @@ import (
 
 // Selector prompts the user to select one or more nodes from a scope.
 type Selector struct {
-	stdin  io.Reader
-	stdout io.Writer
+	in  io.Reader
+	out io.Writer
 }
 
-// NewSelector returns a Selector that reads from stdin and writes to stdout.
+// NewSelector returns a Selector that prompts on the controlling terminal,
+// so that it works when stdin and stdout are redirected.
 func NewSelector() *Selector {
-	return &Selector{
-		stdin:  os.Stdin,
-		stdout: os.Stdout,
+	return &Selector{}
+}
+
+// terminal returns the reader and writer to prompt on, and a function that
+// releases them. It opens the controlling terminal unless in and out are set.
+func (r *Selector) terminal() (io.Reader, io.Writer, func(), error) {
+	if r.in != nil && r.out != nil {
+		return r.in, r.out, func() {}, nil
 	}
+	in, out, err := openTerminal()
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("no terminal to prompt for nodes on: %w", err)
+	}
+	return in, out, func() {
+		in.Close()
+		if out != in {
+			out.Close()
+		}
+	}, nil
 }
 
 // Node prompts the user to select a single node from the scope.
@@ -29,12 +44,17 @@ func (r *Selector) Node(s scope.Scope) (scope.Scope, error) {
 	if len(s.Nodes) == 1 {
 		return s, nil
 	}
+	in, out, done, err := r.terminal()
+	if err != nil {
+		return s, err
+	}
+	defer done()
 	selector := 1
 	for i, n := range s.Nodes {
-		fmt.Fprintf(r.stdout, "%d. %s\n", i+1, n.Label())
+		fmt.Fprintf(out, "%d. %s\n", i+1, n.Label())
 	}
-	fmt.Fprintf(r.stdout, "? [%d] ", selector)
-	fmt.Fscanf(r.stdin, "%d", &selector)
+	fmt.Fprintf(out, "? [%d] ", selector)
+	fmt.Fscanf(in, "%d", &selector)
 	if selector < 1 || selector > len(s.Nodes) {
 		return s, fmt.Errorf("invalid node number %d, must be between 1 and %d", selector, len(s.Nodes))
 	}
@@ -47,13 +67,18 @@ func (r *Selector) Nodes(s scope.Scope) (scope.Scope, error) {
 	if len(s.Nodes) == 1 {
 		return s, nil
 	}
+	in, out, done, err := r.terminal()
+	if err != nil {
+		return s, err
+	}
+	defer done()
 	selected := []scope.Node{}
 	selector := fmt.Sprintf("1-%d", len(s.Nodes))
 	for i, n := range s.Nodes {
-		fmt.Fprintf(r.stdout, "%d. %s\n", i+1, n.Label())
+		fmt.Fprintf(out, "%d. %s\n", i+1, n.Label())
 	}
-	fmt.Fprintf(r.stdout, "? [%s] ", selector)
-	fmt.Fscanf(r.stdin, "%s", &selector)
+	fmt.Fprintf(out, "? [%s] ", selector)
+	fmt.Fscanf(in, "%s", &selector)
 	ranges := strings.Split(selector, ",")
 	for _, r := range ranges {
 		if !strings.Contains(r, "-") {

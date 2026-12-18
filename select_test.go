@@ -38,8 +38,8 @@ func TestSelectorNode(t *testing.T) {
 			stdoutr, stdoutw := io.Pipe()
 
 			r := Selector{
-				stdin:  stdinr,
-				stdout: stdoutw,
+				in:  stdinr,
+				out: stdoutw,
 			}
 
 			wg := sync.WaitGroup{}
@@ -96,8 +96,8 @@ func TestSelectorNodes(t *testing.T) {
 			stdoutr, stdoutw := io.Pipe()
 
 			r := Selector{
-				stdin:  stdinr,
-				stdout: stdoutw,
+				in:  stdinr,
+				out: stdoutw,
 			}
 
 			wg := sync.WaitGroup{}
