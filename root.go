@@ -25,10 +25,11 @@ var (
 
 // RootCmd is the top-level Cobra command for the bullet CLI.
 var RootCmd = &cobra.Command{
-	Use:          "bullet",
-	Short:        "Bullet is a fast application deployment tool",
-	Long:         `Bullet is a fast and flexible application deployment tool built by Furqan Software and friends. Complete documentation is available at https://bullettool.com/.`,
-	SilenceUsage: true,
+	Use:           "bullet",
+	Short:         "Bullet is a fast application deployment tool",
+	Long:          `Bullet is a fast and flexible application deployment tool built by Furqan Software and friends. Complete documentation is available at https://bullettool.com/.`,
+	SilenceUsage:  true,
+	SilenceErrors: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		for c := cmd; c != nil; c = c.Parent() {
 			if c.Name() == "completion" || c.Name() == "help" {
