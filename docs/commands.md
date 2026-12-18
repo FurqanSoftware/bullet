@@ -118,6 +118,8 @@ bullet -c production --select=worker-1 run shell -- ./ctl action --dry-run < tag
 
 The command's stdin is closed when the input ends. Bullet's own messages go to stderr, and the node prompt, if any, is shown on the terminal, so neither ends up in the output.
 
+If the command exits with a non-zero status, `bullet run` exits with the same status, so scripts can check it. The container is removed either way.
+
 ## hook:run
 
 Run one or more post-deploy hooks without deploying.

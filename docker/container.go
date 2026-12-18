@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -155,7 +156,9 @@ type RunContainerOptions struct {
 }
 
 // RunContainer creates a one-off container attached to the local terminal or
-// stdio and removes it after exit.
+// stdio and removes it after exit, whether or not its command succeeds. If
+// the command exits with a non-zero status, the returned error wraps an
+// *ssh.ExitError.
 func RunContainer(c *ssh.Client, app spec.Application, prog spec.Program, options RunContainerOptions) error {
 	name := fmt.Sprintf("%s_%s_0", app.Identifier, prog.Key)
 	image := fmt.Sprintf("%s_%s", app.Identifier, prog.Key)
@@ -171,22 +174,19 @@ func RunContainer(c *ssh.Client, app spec.Application, prog spec.Program, option
 		}
 	}
 
-	err = createAttachContainer(c, app, prog, options.DockerPath, image, name, options.TTY)
-	if err != nil {
-		return err
-	}
+	runErr := createAttachContainer(c, app, prog, options.DockerPath, image, name, options.TTY)
 
 	conts, err = ListContainers(c, app, prog, ListContainersOptions{DockerPath: options.DockerPath})
 	if err != nil {
-		return err
+		return errors.Join(runErr, err)
 	}
 	if len(conts) > 0 {
 		err := deleteContainer(c, app, prog, options.DockerPath, name)
 		if err != nil {
-			return err
+			return errors.Join(runErr, err)
 		}
 	}
-	return nil
+	return runErr
 }
 
 // RunHookContainerOptions configures RunHookContainer.

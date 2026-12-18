@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/FurqanSoftware/bullet/core"
 	"github.com/spf13/cobra"
+	"golang.org/x/crypto/ssh"
 )
 
 var RunCmd = &cobra.Command{
@@ -24,7 +26,12 @@ the same environment and volumes (e.g. "run shell -- ./ctl migrate").`,
 		if err != nil {
 			return err
 		}
-		return core.Run(s, currentConfiguration, args[0], args[1:])
+		err = core.Run(s, currentConfiguration, args[0], args[1:])
+		var exitErr *ssh.ExitError
+		if errors.As(err, &exitErr) {
+			return exitCodeError{err: err, code: exitErr.ExitStatus()}
+		}
+		return err
 	},
 }
 
