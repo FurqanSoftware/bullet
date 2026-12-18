@@ -15,6 +15,11 @@ import (
 
 // CronEnable enables the specified cron jobs on all selected nodes.
 func CronEnable(s scope.Scope, g cfg.Configuration, keys []string) error {
+	jobs, err := cronJobs(s.Spec.Application.Cron, keys)
+	if err != nil {
+		return err
+	}
+
 	for _, n := range s.Nodes {
 		pog.SetStatus(pogConnecting(n))
 		c, err := sshDial(n, g)
@@ -30,11 +35,7 @@ func CronEnable(s scope.Scope, g cfg.Configuration, keys []string) error {
 		}
 
 		pog.Info("Enabling cron job(s)")
-		for _, k := range keys {
-			j := s.Spec.Application.Cron.Job(k)
-			if j.Command == "" {
-				return fmt.Errorf("bad job key %q", k)
-			}
+		for _, j := range jobs {
 			err = d.CronEnable(s.Spec.Application, j)
 			if err != nil {
 				return err
@@ -46,6 +47,11 @@ func CronEnable(s scope.Scope, g cfg.Configuration, keys []string) error {
 
 // CronDisable disables the specified cron jobs on all selected nodes.
 func CronDisable(s scope.Scope, g cfg.Configuration, keys []string) error {
+	jobs, err := cronJobs(s.Spec.Application.Cron, keys)
+	if err != nil {
+		return err
+	}
+
 	for _, n := range s.Nodes {
 		pog.SetStatus(pogConnecting(n))
 		c, err := sshDial(n, g)
@@ -61,11 +67,7 @@ func CronDisable(s scope.Scope, g cfg.Configuration, keys []string) error {
 		}
 
 		pog.Info("Disabling cron job(s)")
-		for _, k := range keys {
-			j := s.Spec.Application.Cron.Job(k)
-			if j.Command == "" {
-				return fmt.Errorf("bad job key %q", k)
-			}
+		for _, j := range jobs {
 			err = d.CronDisable(s.Spec.Application, j)
 			if err != nil {
 				return err
@@ -110,16 +112,13 @@ func CronStatus(s scope.Scope, g cfg.Configuration, keys []string) error {
 // CronLog prints the journal output of the specified cron jobs, or of all cron
 // jobs if keys is empty, on the first selected node.
 func CronLog(s scope.Scope, g cfg.Configuration, keys []string, options distro.LogOptions) error {
-	jobs := []spec.Job{}
-	if len(keys) == 0 {
-		jobs = s.Spec.Application.Cron.Jobs
-	}
-	for _, k := range keys {
-		j := s.Spec.Application.Cron.Job(k)
-		if j.Command == "" {
-			return fmt.Errorf("bad job key %q", k)
+	jobs := s.Spec.Application.Cron.Jobs
+	if len(keys) > 0 {
+		var err error
+		jobs, err = cronJobs(s.Spec.Application.Cron, keys)
+		if err != nil {
+			return err
 		}
-		jobs = append(jobs, j)
 	}
 	if len(jobs) == 0 {
 		return fmt.Errorf("no cron jobs defined")
@@ -139,4 +138,18 @@ func CronLog(s scope.Scope, g cfg.Configuration, keys []string, options distro.L
 	}
 
 	return d.CronLog(s.Spec.Application, jobs, options)
+}
+
+// cronJobs returns the jobs in cron with the given keys, in order. It returns
+// an error if any key doesn't name a job.
+func cronJobs(cron spec.Cron, keys []string) ([]spec.Job, error) {
+	jobs := make([]spec.Job, 0, len(keys))
+	for _, k := range keys {
+		j := cron.Job(k)
+		if j.Command == "" {
+			return nil, fmt.Errorf("bad job key %q", k)
+		}
+		jobs = append(jobs, j)
+	}
+	return jobs, nil
 }
