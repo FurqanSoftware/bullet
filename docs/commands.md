@@ -120,6 +120,8 @@ The command's stdin is closed when the input ends. Bullet's own messages go to s
 
 If the command exits with a non-zero status, `bullet run` exits with the same status, so scripts can check it. The container is removed either way.
 
+Without a pseudo-terminal, Ctrl-C (or SIGTERM) sends SIGINT to the command and waits up to 5 seconds for it to exit, still passing its output through. The container is then stopped and removed, and `bullet run` exits with status 130. Press Ctrl-C again to exit immediately.
+
 ## hook:run
 
 Run one or more post-deploy hooks without deploying.

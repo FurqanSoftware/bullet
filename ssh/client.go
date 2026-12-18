@@ -2,13 +2,16 @@ package ssh
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"path"
+	"syscall"
 	"time"
 
 	"github.com/FurqanSoftware/pog"
@@ -132,17 +135,36 @@ func (c Client) RunPTY(cmd string, echo bool) error {
 	return sess.Run(cmd)
 }
 
+// ErrInterrupted is returned by RunStdio and RunIO when the command was
+// interrupted.
+var ErrInterrupted = errors.New("interrupted")
+
+// interruptGrace is how long RunIO waits for the command to exit after
+// forwarding an interrupt to it.
+var interruptGrace = 5 * time.Second
+
 // RunStdio executes a command without a pseudo-terminal, connecting its
-// stdin, stdout and stderr to those of the local process.
+// stdin, stdout and stderr to those of the local process. On the first
+// SIGINT or SIGTERM, it interrupts the command as RunIO does; a second one
+// terminates the local process as usual.
 func (c Client) RunStdio(cmd string) error {
-	return c.RunIO(cmd, os.Stdin, os.Stdout, os.Stderr)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+	return c.RunIO(ctx, cmd, os.Stdin, os.Stdout, os.Stderr)
 }
 
 // RunIO executes a command without a pseudo-terminal, copying stdin to the
 // command's stdin and its stdout and stderr to the given writers. The
 // command's stdin is closed when stdin reaches EOF. RunIO returns when the
 // command exits, even if stdin has not reached EOF.
-func (c Client) RunIO(cmd string, stdin io.Reader, stdout, stderr io.Writer) error {
+//
+// If ctx is done first, RunIO sends SIGINT to the command, waits briefly for
+// it to exit while still copying its output, and returns ErrInterrupted.
+func (c Client) RunIO(ctx context.Context, cmd string, stdin io.Reader, stdout, stderr io.Writer) error {
 	sess, err := c.Client.NewSession()
 	if err != nil {
 		return err
@@ -152,7 +174,29 @@ func (c Client) RunIO(cmd string, stdin io.Reader, stdout, stderr io.Writer) err
 	sess.Stdin = stdin
 	sess.Stdout = stdout
 	sess.Stderr = stderr
-	return sess.Run(cmd)
+	err = sess.Start(cmd)
+	if err != nil {
+		return err
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- sess.Wait()
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+	}
+
+	sess.Signal(ssh.SIGINT)
+	select {
+	case <-done:
+	case <-time.After(interruptGrace):
+		sess.Close()
+		<-done
+	}
+	return ErrInterrupted
 }
 
 // Output executes a command and returns its stdout output.

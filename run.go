@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/FurqanSoftware/bullet/core"
+	bssh "github.com/FurqanSoftware/bullet/ssh"
 	"github.com/spf13/cobra"
 	"golang.org/x/crypto/ssh"
 )
@@ -27,6 +28,9 @@ the same environment and volumes (e.g. "run shell -- ./ctl migrate").`,
 			return err
 		}
 		err = core.Run(s, currentConfiguration, args[0], args[1:])
+		if errors.Is(err, bssh.ErrInterrupted) {
+			return exitCodeError{err: err, code: 130}
+		}
 		var exitErr *ssh.ExitError
 		if errors.As(err, &exitErr) {
 			return exitCodeError{err: err, code: exitErr.ExitStatus()}
