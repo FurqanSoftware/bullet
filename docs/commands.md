@@ -212,17 +212,21 @@ Upload an environment file to selected nodes.
 ```sh
 bullet -H 192.168.0.3 environ:push env.production
 bullet -H 192.168.0.3 environ:push env.production --no-restart
+bullet -H 192.168.0.3 environ:push env.production --force
 ```
 
-| Flag           | Description                                              |
-|----------------|----------------------------------------------------------|
-| `--no-restart` | Upload the file without restarting running containers.   |
+| Flag           | Description                                                     |
+|----------------|-----------------------------------------------------------------|
+| `--no-restart` | Upload the file without restarting running containers.          |
+| `--force`      | Upload the file and restart containers even if it is unchanged. |
 
 The file is uploaded to `/opt/<identifier>/env` on the server. All containers and cron jobs use this file for environment variables via Docker's `--env-file` flag.
 
 Containers only read the environment file when they are created. So when the file has changed, all running containers are restarted to pick up the new environment. Cron jobs read it on every run and need no restart.
 
 Bullet stores the SHA256 hash of the environment file that containers were last restarted with in `/opt/<identifier>/env.hash`. If the local file matches it, nothing is uploaded or restarted. The hash is written only after all restarts succeed, so a failed push is retried on the next run. With `--no-restart`, the hash is not updated, so the change is applied by the next `environ:push`, `deploy --environ`, or `restart`.
+
+With `--force`, the hash check is skipped: the file is uploaded and containers are restarted even if the local file matches the recorded hash. Use it when the file on the server was edited or removed by hand.
 
 ## log
 

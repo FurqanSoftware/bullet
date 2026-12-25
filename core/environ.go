@@ -17,8 +17,9 @@ import (
 
 // EnvironPush uploads an environment file to the selected nodes. If the file
 // has changed and restart is true, all running containers are recreated so
-// that they pick up the new environment.
-func EnvironPush(s scope.Scope, g cfg.Configuration, filename string, restart bool) error {
+// that they pick up the new environment. If force is true, the file is treated
+// as changed even when it matches the one already applied.
+func EnvironPush(s scope.Scope, g cfg.Configuration, filename string, restart, force bool) error {
 	for _, n := range s.Nodes {
 		pog.SetStatus(pogConnecting(n))
 		c, err := sshDial(n, g)
@@ -33,7 +34,7 @@ func EnvironPush(s scope.Scope, g cfg.Configuration, filename string, restart bo
 			return err
 		}
 
-		changed, hash, err := pushEnviron(c, d, s, filename)
+		changed, hash, err := pushEnviron(c, d, s, filename, force)
 		if err != nil {
 			return err
 		}
@@ -53,27 +54,16 @@ func EnvironPush(s scope.Scope, g cfg.Configuration, filename string, restart bo
 	return nil
 }
 
-func pushEnviron(c *ssh.Client, d distro.Distro, s scope.Scope, filename string) (bool, string, error) {
+// pushEnviron uploads the environment file to the node and reports whether it
+// differs from the one last applied to containers, along with its hash. If
+// force is true, the file is uploaded and reported as changed regardless.
+func pushEnviron(c *ssh.Client, d distro.Distro, s scope.Scope, filename string, force bool) (bool, string, error) {
 	hash, err := sha256File(filename)
 	if err != nil {
 		return false, "", err
 	}
 
-	applied, _ := d.ReadFile(environHashPath(s))
-	appliedHash := strings.TrimSpace(string(applied))
-	if appliedHash == "" {
-		// No record of an applied environment yet. If the file on the server
-		// already matches, record it instead of treating it as a change.
-		remoteHash, err := hashRemoteEnviron(d, s)
-		if err == nil && remoteHash == hash {
-			err = markEnvironApplied(d, s, hash)
-			if err != nil {
-				return false, "", err
-			}
-			appliedHash = hash
-		}
-	}
-	if appliedHash == hash {
+	if !force && environApplied(d, s, hash) {
 		pog.Info("Environment file unchanged")
 		return false, hash, nil
 	}
@@ -83,6 +73,24 @@ func pushEnviron(c *ssh.Client, d distro.Distro, s scope.Scope, filename string)
 		return false, "", err
 	}
 	return true, hash, nil
+}
+
+// environApplied reports whether the environment file with the given hash is
+// the one last applied to containers on the node.
+func environApplied(d distro.Distro, s scope.Scope, hash string) bool {
+	applied, _ := d.ReadFile(environHashPath(s))
+	appliedHash := strings.TrimSpace(string(applied))
+	if appliedHash != "" {
+		return appliedHash == hash
+	}
+
+	// No record of an applied environment yet. If the file on the server
+	// already matches, record it instead of treating it as a change.
+	remoteHash, err := hashRemoteEnviron(d, s)
+	if err != nil || remoteHash != hash {
+		return false
+	}
+	return markEnvironApplied(d, s, hash) == nil
 }
 
 func markEnvironApplied(d distro.Distro, s scope.Scope, hash string) error {

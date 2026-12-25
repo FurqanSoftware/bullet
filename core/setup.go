@@ -44,7 +44,7 @@ func Setup(s scope.Scope, g cfg.Configuration, environ string) error {
 		}
 
 		if environ != "" {
-			changed, hash, err := pushEnviron(c, d, s, environ)
+			changed, hash, err := pushEnviron(c, d, s, environ, false)
 			if err != nil {
 				return err
 			}

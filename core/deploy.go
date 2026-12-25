@@ -61,7 +61,7 @@ func Deploy(s scope.Scope, g cfg.Configuration, rel *Release, environ string, se
 		var environPushed, environChanged bool
 		var environHash string
 		if environ != "" {
-			environChanged, environHash, err = pushEnviron(c, d, s, environ)
+			environChanged, environHash, err = pushEnviron(c, d, s, environ, false)
 			if err != nil {
 				return err
 			}
