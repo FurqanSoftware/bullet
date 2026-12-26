@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"fmt"
 	"time"
 )
 
@@ -23,7 +24,7 @@ func (a *Application) ExpandVars(vars Vars) error {
 	for k, prog := range a.Programs {
 		err := prog.ExpandVars(vars)
 		if err != nil {
-			return err
+			return fmt.Errorf("application.programs.%s.command: %w", k, err)
 		}
 		a.Programs[k] = prog
 	}
@@ -31,7 +32,7 @@ func (a *Application) ExpandVars(vars Vars) error {
 		var err error
 		hook.Command, err = vars.Expand(hook.Command)
 		if err != nil {
-			return err
+			return fmt.Errorf("application.hooks.post_deploy[%d].command: %w", i, err)
 		}
 		a.Hooks.PostDeploy[i] = hook
 	}

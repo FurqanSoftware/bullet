@@ -49,7 +49,9 @@ var RootCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		s.Spec.ExpandVars(g.Vars)
+		if err := s.Spec.ExpandVars(g.Vars); err != nil {
+			return err
+		}
 
 		s.Nodes, err = scope.ParseNodeSet(g.Hosts, g.Port, g.Identity)
 		if err != nil {
