@@ -132,7 +132,9 @@ scales:
   - n: '2'
 ```
 
-Rules are evaluated in order. The last matching rule wins.
+Rules are evaluated in order. The first matching rule wins. If no rule matches, the program is scaled to 0.
+
+A rule without `if` always matches, so it must be last. Use it as the default.
 
 | Field | Type   | Description                                                             |
 |-------|--------|-------------------------------------------------------------------------|

@@ -3,6 +3,7 @@ package core
 import (
 	"testing"
 
+	"github.com/FurqanSoftware/bullet/scope"
 	"github.com/FurqanSoftware/bullet/spec"
 	. "github.com/onsi/gomega"
 )
@@ -60,6 +61,60 @@ func TestNewComposition(t *testing.T) {
 				g.Expect(err).To(MatchError(c.wantErr))
 				return
 			}
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(comp.Sizes).To(Equal(c.want))
+		})
+	}
+}
+
+func TestDefaultComposition(t *testing.T) {
+	s := &spec.Spec{
+		Application: spec.Application{
+			Programs: map[string]spec.Program{
+				"web": {
+					Key: "web",
+					Scales: []spec.Scale{
+						{If: `hasTags("staging")`, N: "1"},
+						{N: "hw.cores"},
+					},
+				},
+				"worker": {
+					Key: "worker",
+					Scales: []spec.Scale{
+						{If: `hasTags("staging", "worker")`, N: "1"},
+						{If: `hasTags("worker")`, N: "2"},
+					},
+				},
+				"shell": {Key: "shell"},
+			},
+		},
+	}
+
+	for _, c := range []struct {
+		name string
+		tags []string
+		want map[string]int
+	}{
+		{
+			name: "no tags",
+			want: map[string]int{"web": 8, "worker": 0},
+		},
+		{
+			name: "production",
+			tags: []string{"production", "worker"},
+			want: map[string]int{"web": 8, "worker": 2},
+		},
+		{
+			name: "staging",
+			tags: []string{"staging", "worker"},
+			want: map[string]int{"web": 1, "worker": 1},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := NewWithT(t)
+
+			n := scope.Node{Tags: c.tags, HW: scope.NodeHW{Cores: 8}}
+			comp, err := DefaultComposition(n, s)
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(comp.Sizes).To(Equal(c.want))
 		})

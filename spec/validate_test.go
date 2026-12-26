@@ -152,3 +152,52 @@ application:
 		t.Errorf("want unknown program shell error, got %v", err)
 	}
 }
+
+func TestValidateScales(t *testing.T) {
+	cases := []struct {
+		name   string
+		scales string
+		want   string
+	}{
+		{
+			name: "default last",
+			scales: `
+        - if: 'hasTags("staging")'
+          n: '1'
+        - n: '2'`,
+		},
+		{
+			name: "default first",
+			scales: `
+        - n: '2'
+        - if: 'hasTags("staging")'
+          n: '1'`,
+			want: `application.programs.web.scales[0]: a rule without "if" always matches, so it must be last`,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := Parse("Bulletspec", []byte(`
+application:
+  identifier: app
+  programs:
+    web:
+      container:
+        image: alpine
+      scales:`+c.scales+"\n"))
+			if c.want == "" {
+				if err != nil {
+					t.Fatalf("Parse: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("want error, got nil")
+			}
+			if !strings.Contains(err.Error(), c.want) {
+				t.Errorf("want error containing %q, got %q", c.want, err)
+			}
+		})
+	}
+}

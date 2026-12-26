@@ -62,6 +62,9 @@ func (s *Spec) Validate() error {
 			if scale.N == "" {
 				errs = append(errs, fmt.Sprintf("%s.scales[%d].n is required", prefix, i))
 			}
+			if scale.If == "" && i < len(prog.Scales)-1 {
+				errs = append(errs, fmt.Sprintf("%s.scales[%d]: a rule without \"if\" always matches, so it must be last", prefix, i))
+			}
 		}
 	}
 

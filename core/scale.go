@@ -47,7 +47,9 @@ func NewComposition(app spec.Application, args []string) (*Composition, error) {
 	return &comp, nil
 }
 
-// DefaultComposition evaluates the scaling rules from the spec against a node's properties.
+// DefaultComposition evaluates the scaling rules from the spec against a node's
+// properties. The first matching rule of each program sets its count. A program
+// with rules but no match gets a count of zero.
 func DefaultComposition(n scope.Node, spec *spec.Spec) (*Composition, error) {
 	comp := Composition{
 		Sizes: make(map[string]int, len(spec.Application.Programs)),
@@ -87,6 +89,7 @@ func DefaultComposition(n scope.Node, spec *spec.Spec) (*Composition, error) {
 				return nil, err
 			}
 			comp.Sizes[key] = n.(int)
+			break
 		}
 	}
 	return &comp, nil
