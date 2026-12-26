@@ -1,8 +1,6 @@
 package cfg
 
 import (
-	"os"
-
 	"github.com/spf13/pflag"
 )
 
@@ -34,18 +32,6 @@ func (l *Loader) ParseFile(filename string) *Loader {
 		return l
 	}
 	l.err = l.c.ParseFile(filename)
-	return l
-}
-
-// ParseFileIfExists parses a YAML configuration file if it exists, skipping silently otherwise.
-func (l *Loader) ParseFileIfExists(filename string) *Loader {
-	if l.err != nil {
-		return l
-	}
-	_, err := os.Stat(filename)
-	if !os.IsNotExist(err) {
-		l.err = l.c.ParseFile(filename)
-	}
 	return l
 }
 

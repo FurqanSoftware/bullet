@@ -73,10 +73,14 @@ var RootCmd = &cobra.Command{
 }
 
 // loadConfiguration builds the configuration from the Bulletcfg file named by
-// --config, BULLET_* environment variables and cmd's flags.
+// --config, BULLET_* environment variables and cmd's flags. It returns an error
+// if --config names a file that does not exist.
 func loadConfiguration(cmd *cobra.Command) (cfg.Configuration, error) {
-	return cfg.NewLoader().
-		ParseFileIfExists("Bulletcfg." + flagConfig).
+	l := cfg.NewLoader()
+	if flagConfig != "" {
+		l.ParseFile("Bulletcfg." + flagConfig)
+	}
+	return l.
 		ApplyEnvironment().
 		ApplyFlags(cmd.Flags()).
 		Configuration()

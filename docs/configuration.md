@@ -14,7 +14,7 @@ Configuration files are YAML files named `Bulletcfg.<name>`. Select one with the
 bullet -c production deploy app.tar.gz
 ```
 
-This loads `Bulletcfg.production` from the current directory.
+This loads `Bulletcfg.production` from the current directory. It is an error if the file does not exist.
 
 ```yaml
 # Bulletcfg.production
