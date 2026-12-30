@@ -2,7 +2,7 @@ package distro
 
 import (
 	"errors"
-	"text/tabwriter"
+	"time"
 
 	"github.com/FurqanSoftware/bullet/spec"
 	"github.com/FurqanSoftware/bullet/ssh"
@@ -37,7 +37,7 @@ type Distro interface {
 
 	CronEnable(app spec.Application, job spec.Job) error
 	CronDisable(app spec.Application, job spec.Job) error
-	CronStatus(app spec.Application, job spec.Job, tw *tabwriter.Writer) error
+	CronStatus(app spec.Application, jobs []spec.Job) ([]CronStatus, error)
 	CronLog(app spec.Application, jobs []spec.Job, options LogOptions) error
 
 	HostArch() (string, error)
@@ -63,6 +63,25 @@ type Status struct {
 	No      int
 	Up      bool
 	Healthy bool
+}
+
+// CronStatus represents the state of a cron job on a server.
+type CronStatus struct {
+	Job spec.Job
+	// Enabled is whether the job's timer is installed.
+	Enabled bool
+	// TimerState is the systemd state of the timer (e.g. "active").
+	TimerState string
+	// Next is when the timer triggers next, or zero if it isn't scheduled.
+	Next time.Time
+	// Running is whether the job is running now.
+	Running bool
+	// Last is when the job last started, or zero if there is no record of it.
+	Last time.Time
+	// Result is the systemd result of the last run (e.g. "success", "exit-code").
+	Result string
+	// ExitStatus is the exit status of the last run.
+	ExitStatus int
 }
 
 // RunOptions configures the Run command.

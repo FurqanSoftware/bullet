@@ -184,7 +184,7 @@ Print the status of all cron jobs.
 bullet -H 192.168.0.3 cron:status
 ```
 
-Shows whether each job's timer is active or disabled, along with the next trigger time.
+Prints a table with a row for each job on each node, showing whether the job's timer is active or disabled, the next run, and the last run with its result. Times are in your local time zone.
 
 ## cron:log
 

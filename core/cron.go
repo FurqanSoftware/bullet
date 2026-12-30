@@ -3,7 +3,7 @@ package core
 import (
 	"fmt"
 	"os"
-	"text/tabwriter"
+	"time"
 
 	"github.com/FurqanSoftware/bullet/cfg"
 	"github.com/FurqanSoftware/bullet/distro"
@@ -11,6 +11,8 @@ import (
 	"github.com/FurqanSoftware/bullet/scope"
 	"github.com/FurqanSoftware/bullet/spec"
 	"github.com/FurqanSoftware/pog"
+	"github.com/olekukonko/tablewriter"
+	"github.com/olekukonko/tablewriter/tw"
 )
 
 // CronEnable enables the specified cron jobs on all selected nodes.
@@ -77,8 +79,21 @@ func CronDisable(s scope.Scope, g cfg.Configuration, keys []string) error {
 	return nil
 }
 
-// CronStatus prints the status of all cron jobs on the selected nodes.
-func CronStatus(s scope.Scope, g cfg.Configuration, keys []string) error {
+// CronStatus prints a table of the status of all cron jobs on the selected
+// nodes.
+func CronStatus(s scope.Scope, g cfg.Configuration) error {
+	jobs := s.Spec.Application.Cron.Jobs
+	if len(jobs) == 0 {
+		pog.Info("No cron jobs defined")
+		return nil
+	}
+
+	table := tablewriter.NewWriter(os.Stdout)
+	table.Configure(func(cfg *tablewriter.Config) {
+		cfg.Header.Formatting.AutoFormat = tw.Off
+	})
+	table.Header("Node", "Job", "Timer", "Next Run", "Last Run", "Last Result")
+
 	for _, n := range s.Nodes {
 		pog.SetStatus(pogConnecting(n))
 		c, err := sshDial(n, g)
@@ -93,20 +108,77 @@ func CronStatus(s scope.Scope, g cfg.Configuration, keys []string) error {
 			return err
 		}
 
-		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 1, ' ', 0)
+		pog.SetStatus(pogText("Checking cron jobs"))
+		status, err := d.CronStatus(s.Spec.Application, jobs)
+		if err != nil {
+			return err
+		}
+		pog.SetStatus(nil)
 
-		for _, j := range s.Spec.Application.Cron.Jobs {
-			err = d.CronStatus(s.Spec.Application, j, tw)
+		name := n.Name
+		if name == "" {
+			name = n.Host
+		}
+		now := time.Now()
+		for _, st := range status {
+			err = table.Append(cronStatusRow(name, st, now))
 			if err != nil {
 				return err
 			}
 		}
-		err = tw.Flush()
-		if err != nil {
-			return err
-		}
 	}
-	return nil
+
+	return table.Render()
+}
+
+// cronStatusRow returns the table cells for the status of a cron job on node.
+func cronStatusRow(node string, st distro.CronStatus, now time.Time) []string {
+	timer := "disabled"
+	if st.Enabled {
+		timer = st.TimerState
+	}
+
+	result := "-"
+	switch {
+	case st.Running:
+		result = "running"
+	case st.Last.IsZero():
+	case st.Result == "exit-code":
+		result = fmt.Sprintf("failed (exit %d)", st.ExitStatus)
+	case st.Result != "success":
+		result = fmt.Sprintf("failed (%s)", st.Result)
+	default:
+		result = "success"
+	}
+
+	return []string{node, st.Job.Key, timer, formatCronTime(st.Next, now), formatCronTime(st.Last, now), result}
+}
+
+// formatCronTime formats t in now's location, along with how far it is from
+// now. It returns "-" if t is zero.
+func formatCronTime(t, now time.Time) string {
+	if t.IsZero() {
+		return "-"
+	}
+	at := t.In(now.Location()).Format("2006-01-02 15:04")
+	if t.After(now) {
+		return fmt.Sprintf("%s (in %s)", at, formatCronDuration(t.Sub(now)))
+	}
+	return fmt.Sprintf("%s (%s ago)", at, formatCronDuration(now.Sub(t)))
+}
+
+// formatCronDuration formats d using its two largest units, down to minutes.
+func formatCronDuration(d time.Duration) string {
+	days, hours, minutes := int(d.Hours())/24, int(d.Hours())%24, int(d.Minutes())%60
+	switch {
+	case days > 0:
+		return fmt.Sprintf("%dd %dh", days, hours)
+	case hours > 0:
+		return fmt.Sprintf("%dh %dm", hours, minutes)
+	case minutes > 0:
+		return fmt.Sprintf("%dm", minutes)
+	}
+	return "<1m"
 }
 
 // CronLog prints the journal output of the specified cron jobs, or of all cron
