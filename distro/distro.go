@@ -38,6 +38,7 @@ type Distro interface {
 	CronEnable(app spec.Application, job spec.Job) error
 	CronDisable(app spec.Application, job spec.Job) error
 	CronStatus(app spec.Application, jobs []spec.Job) ([]CronStatus, error)
+	CronRun(app spec.Application, job spec.Job, options CronRunOptions) error
 	CronLog(app spec.Application, jobs []spec.Job, options LogOptions) error
 
 	HostArch() (string, error)
@@ -82,6 +83,12 @@ type CronStatus struct {
 	Result string
 	// ExitStatus is the exit status of the last run.
 	ExitStatus int
+}
+
+// CronRunOptions configures the CronRun command.
+type CronRunOptions struct {
+	// NoWait returns once the job is started, instead of when it finishes.
+	NoWait bool
 }
 
 // RunOptions configures the Run command.

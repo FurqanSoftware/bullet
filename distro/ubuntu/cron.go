@@ -42,6 +42,17 @@ func (u *Ubuntu) CronStatus(app spec.Application, jobs []spec.Job) ([]distro.Cro
 	return status, nil
 }
 
+// CronRun starts the job's service. Unless options.NoWait is set, it waits for
+// the job to finish, and returns an error if the job fails.
+func (u *Ubuntu) CronRun(app spec.Application, job spec.Job, options distro.CronRunOptions) error {
+	args := []string{"systemctl", "start"}
+	if options.NoWait {
+		args = append(args, "--no-block")
+	}
+	args = append(args, cronUnit(app, job)+".service")
+	return u.Client.Run(ssh.QuoteArgs(args), false)
+}
+
 // cronUnit returns the name of the job's systemd units, without the suffix.
 func cronUnit(app spec.Application, job spec.Job) string {
 	return "bullet_" + app.Identifier + "_" + job.Key

@@ -186,6 +186,22 @@ bullet -H 192.168.0.3 cron:status
 
 Prints a table with a row for each job on each node, showing whether the job's timer is active or disabled, the next run, and the last run with its result. Times are in your local time zone.
 
+## cron:run
+
+Run one or more cron jobs immediately on a single node, without affecting their schedules.
+
+```sh
+# Run a job and wait for it to finish
+bullet -H 192.168.0.3 cron:run cleanup
+
+# Start jobs and return
+bullet -H 192.168.0.3 cron:run cleanup report --no-wait
+```
+
+Starts the systemd service that [`cron:enable`](#cronenable) created, so the job runs exactly as it does on schedule, including health check pings. The job must be enabled on the node and not already running.
+
+Jobs run one after another. The command waits for each to finish and exits with an error at the first that fails. With `--no-wait`, it starts all the jobs and returns. Interrupting the command doesn't stop a job that has started. Use [`cron:log`](#cronlog) to see a job's output.
+
 ## cron:log
 
 Tail cron job output from the systemd journal.

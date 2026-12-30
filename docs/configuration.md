@@ -183,7 +183,7 @@ application:
 
 ## Node Selection
 
-Commands that operate on a single node (`run`, `log`, `forward`, `cron:log`, `host:shell`, `host:df`, `host:top`, `host:htop`) prompt for a node when more than one is targeted:
+Commands that operate on a single node (`run`, `log`, `forward`, `cron:run`, `cron:log`, `host:shell`, `host:df`, `host:top`, `host:htop`) prompt for a node when more than one is targeted:
 
 ```
 1. web-1 (192.168.0.3:22)

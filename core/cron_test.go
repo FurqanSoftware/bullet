@@ -102,3 +102,38 @@ func TestCronStatusRow(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckCronRunnable(t *testing.T) {
+	ready := distro.CronStatus{Job: spec.Job{Key: "cleanup"}, Enabled: true}
+
+	for _, c := range []struct {
+		name    string
+		status  distro.CronStatus
+		wantErr string
+	}{
+		{
+			name:   "enabled",
+			status: distro.CronStatus{Job: spec.Job{Key: "report"}, Enabled: true},
+		},
+		{
+			name:    "not enabled",
+			status:  distro.CronStatus{Job: spec.Job{Key: "report"}},
+			wantErr: "cron job report is not enabled, enable it first with cron:enable report",
+		},
+		{
+			name:    "already running",
+			status:  distro.CronStatus{Job: spec.Job{Key: "report"}, Enabled: true, Running: true},
+			wantErr: "cron job report is already running",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := NewWithT(t)
+			err := checkCronRunnable([]distro.CronStatus{ready, c.status})
+			if c.wantErr != "" {
+				g.Expect(err).To(MatchError(c.wantErr))
+				return
+			}
+			g.Expect(err).NotTo(HaveOccurred())
+		})
+	}
+}

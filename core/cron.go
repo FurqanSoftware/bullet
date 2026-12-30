@@ -142,16 +142,22 @@ func cronStatusRow(node string, st distro.CronStatus, now time.Time) []string {
 	switch {
 	case st.Running:
 		result = "running"
-	case st.Last.IsZero():
-	case st.Result == "exit-code":
-		result = fmt.Sprintf("failed (exit %d)", st.ExitStatus)
-	case st.Result != "success":
-		result = fmt.Sprintf("failed (%s)", st.Result)
-	default:
-		result = "success"
+	case !st.Last.IsZero():
+		result = cronResult(st)
 	}
 
 	return []string{node, st.Job.Key, timer, formatCronTime(st.Next, now), formatCronTime(st.Last, now), result}
+}
+
+// cronResult describes the result of the last run of a cron job.
+func cronResult(st distro.CronStatus) string {
+	switch st.Result {
+	case "success":
+		return "success"
+	case "exit-code":
+		return fmt.Sprintf("failed (exit %d)", st.ExitStatus)
+	}
+	return fmt.Sprintf("failed (%s)", st.Result)
 }
 
 // formatCronTime formats t in now's location, along with how far it is from
@@ -179,6 +185,78 @@ func formatCronDuration(d time.Duration) string {
 		return fmt.Sprintf("%dm", minutes)
 	}
 	return "<1m"
+}
+
+// CronRun runs the specified cron jobs one after another on the first selected
+// node, stopping at the first that fails. If options.NoWait is set, it starts
+// them all without waiting for any to finish.
+func CronRun(s scope.Scope, g cfg.Configuration, keys []string, options distro.CronRunOptions) error {
+	jobs, err := cronJobs(s.Spec.Application.Cron, keys)
+	if err != nil {
+		return err
+	}
+
+	n := s.Nodes[0]
+	pog.SetStatus(pogConnecting(n))
+	c, err := sshDial(n, g)
+	if err != nil {
+		return err
+	}
+	pog.Infof("Connected to %s", n.Label())
+	pog.SetStatus(nil)
+
+	d, err := distro.New(c)
+	if err != nil {
+		return err
+	}
+
+	status, err := d.CronStatus(s.Spec.Application, jobs)
+	if err != nil {
+		return err
+	}
+	err = checkCronRunnable(status)
+	if err != nil {
+		return err
+	}
+
+	for _, j := range jobs {
+		if options.NoWait {
+			err = d.CronRun(s.Spec.Application, j, options)
+			if err != nil {
+				return fmt.Errorf("cron job %s: %w", j.Key, err)
+			}
+			pog.Infof("Started cron job %s", j.Key)
+			continue
+		}
+
+		pog.Infof("Running cron job %s", j.Key)
+		pog.SetStatus(pogText("Waiting for " + j.Key + " to finish"))
+		err = d.CronRun(s.Spec.Application, j, options)
+		pog.SetStatus(nil)
+		if err != nil {
+			status, serr := d.CronStatus(s.Spec.Application, []spec.Job{j})
+			if serr == nil && len(status) == 1 && status[0].Result != "success" {
+				return fmt.Errorf("cron job %s %s, see cron:log %s for its output", j.Key, cronResult(status[0]), j.Key)
+			}
+			return fmt.Errorf("cron job %s: %w", j.Key, err)
+		}
+		pog.Infof("Finished cron job %s", j.Key)
+	}
+	return nil
+}
+
+// checkCronRunnable returns an error if any of the jobs in status can't be
+// started, because it is not enabled or is already running.
+func checkCronRunnable(status []distro.CronStatus) error {
+	for _, st := range status {
+		if !st.Enabled {
+			return fmt.Errorf("cron job %s is not enabled, enable it first with cron:enable %s", st.Job.Key, st.Job.Key)
+		}
+		if st.Running {
+			return fmt.Errorf("cron job %s is already running", st.Job.Key)
+		}
+	}
+	return nil
 }
 
 // CronLog prints the journal output of the specified cron jobs, or of all cron
